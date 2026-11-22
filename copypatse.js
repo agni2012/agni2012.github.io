@@ -1,4 +1,5 @@
 //please check copypaste.js, this is prolly outdated and not going to be injected 
+/*
 try{
   var ws = new WebSocket("ws://kick-paragraph-construct-fun.trycloudflare.com");
   
@@ -18,3 +19,4 @@ try{
   	console.log("Disconnected");
   };
 }catch(e){}
+*/
