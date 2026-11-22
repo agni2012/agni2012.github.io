@@ -1,6 +1,6 @@
 //Emergency File JIK Victim--hold on a sec who said that i meant neer notices mod
 //Set this to the mods.
-
+/*
 function hideAll(parent, name) {
 	var elements = parent.getElementsByTagName("*");
 
@@ -19,3 +19,4 @@ document.querySelector("#loadingP > a").onclick=function(){
 	location.reload()
 };
 //Really sorry neer
+*/
