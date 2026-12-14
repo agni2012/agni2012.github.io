@@ -140,10 +140,7 @@ document.addEventListener("mousedown", function (event) {
   if (text === null || text.trim() === "") return;
 
   var parts = text.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-  if (parts.length < 2) {
-    logMessage("Row spawner: need at least one element and a direction");
-    return;
-  }
+
 
   // Direction (always last, never run through gcte)
   var dirName = parts.pop().toLowerCase();
