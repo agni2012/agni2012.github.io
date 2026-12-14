@@ -149,8 +149,11 @@ document.addEventListener("mousedown", function (event) {
   var dirName = parts.pop().toLowerCase();
   var dir = rowDirs[dirName];
   if (!dir) {
-    logMessage("Row spawner: last item must be Up, Down, Left or Right (got '" + dirName + "')");
-    return;
+	//so you forgut, huh?
+	dir = [0,-1];
+	parts.push(dirName);
+    //logMessage("Row spawner: last item must be Up, Down, Left or Right (got '" + dirName + "')");
+    //return;
   }
 
   // Expand shorthand with gcte. Only tokens made purely of shorthand characters
