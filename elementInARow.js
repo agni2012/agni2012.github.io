@@ -1,6 +1,37 @@
 // izvinyi boh, ya ispolzaval Claude shtobI eta zdelaT.
 function gcte(s) {
-	return s.replace(/[<>HCO]/gi, c => ({
+	function parse(str) {
+		let out = "";
+		let i = 0;
+
+		while (i < str.length) {
+			let c = str[i++];
+
+			if (c === "(") {
+				let start = i;
+				let depth = 1;
+
+				while (i < str.length && depth) {
+					if (str[i] === "(") depth++;
+					if (str[i] === ")") depth--;
+					i++;
+				}
+
+				c = parse(str.slice(start, i - 1));
+			}
+
+			let n = "";
+			while (i < str.length && /\d/.test(str[i])) {
+				n += str[i++];
+			}
+
+			out += c.repeat(n ? Number(n) : 1);
+		}
+
+		return out;
+	}
+
+	return parse(s).replace(/[<>HCO]/gi, c => ({
 		"<": "Gravel, Sand,",
 		">": "Dust, Dirt,",
 		"H": "sawdust,",
