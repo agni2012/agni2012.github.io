@@ -1,6 +1,7 @@
 // elementInARow.js
 // Tool: click, enter "Sand, Mud, Sand, Mud, Left" (or shorthand like "(<>)3, Up").
 // A spawner pixel is placed, and next tick it becomes the row going in the given direction.
+// If you leave the direction off, it defaults to Up.
 // It stops at the first occupied cell or edge, overwrites nothing, and reports what's left.
 // The leftover is saved to localStorage and used as the default text for the next prompt.
 
@@ -13,6 +14,14 @@ var rowDirs = {
   down: [0, 1], d: [0, 1],
   left: [-1, 0], l: [-1, 0],
   right: [1, 0], r: [1, 0],
+};
+
+// Maps any direction input to its full name for display/saving
+var rowDirNames = {
+  up: "up", u: "up",
+  down: "down", d: "down",
+  left: "left", l: "left",
+  right: "right", r: "right",
 };
 
 function gcte(s) {
@@ -68,8 +77,7 @@ function rowSaveLast(text) {
 // Saves whatever didn't get placed as the next prompt's default and reports it
 function rowReportLeftover(leftover, dirName) {
   if (leftover.length) {
-    var text = leftover.join(", ") + ", " + dirName;
-    rowSaveLast(text);
+    rowSaveLast(leftover.join(", ") + ", " + dirName);
     logMessage("Row spawner: stopped. Left: " + leftover.join(", "));
   } else {
     logMessage("Row spawner: placed everything");
@@ -129,7 +137,7 @@ document.addEventListener("mousedown", function (event) {
   var x = mousePos.x, y = mousePos.y;
 
   var text = window.prompt(
-    "Enter elements separated by commas, ending with a direction (Up, Down, Left, Right).\nShorthand: < > H C O, (..)N repeats.\nExample: Sand, Mud, Sand, Mud, Left",
+    "Enter elements separated by commas, ending with a direction (Up, Down, Left, Right).\nNo direction = Up.\nShorthand: < > H C O, (..)N repeats.\nExample: Sand, Mud, Sand, Mud, Left",
     rowLoadLast()
   );
 
@@ -140,17 +148,17 @@ document.addEventListener("mousedown", function (event) {
   if (text === null || text.trim() === "") return;
 
   var parts = text.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+  if (!parts.length) return;
 
-
-  // Direction (always last, never run through gcte)
-  var dirName = parts.pop().toLowerCase();
-  var dir = rowDirs[dirName];
-  if (!dir) {
-	//so you forgut, huh?
-	dir = [0,-1];
-	parts.push(dirName);
-    //logMessage("Row spawner: last item must be Up, Down, Left or Right (got '" + dirName + "')");
-    //return;
+  // Direction (last item). If it isn't one, default to Up and keep it as an element.
+  var lastToken = parts.pop();
+  var dirName = "up";
+  var dir = rowDirs[lastToken.toLowerCase()];
+  if (dir) {
+    dirName = rowDirNames[lastToken.toLowerCase()];
+  } else {
+    dir = rowDirs.up;
+    parts.push(lastToken); // it was an element, put it back (original case kept)
   }
 
   // Expand shorthand with gcte. Only tokens made purely of shorthand characters
