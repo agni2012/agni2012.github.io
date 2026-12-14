@@ -1,5 +1,5 @@
-//100 percent clauded sorry
-// row_spawner.js
+// izvinyi boh, ya ispolzaval Claude shtobI eta zdelaT.
+// elementInARow.js
 // Tool: click, enter "Sand, Mud, Sand, Mud, Left" -> a spawner pixel is placed,
 // and next tick it becomes that row of elements going in the given direction.
 
@@ -12,16 +12,6 @@ var rowDirs = {
   left: [-1, 0], l: [-1, 0],
   right: [1, 0], r: [1, 0],
 };
-
-// Turn "Wet Sand" / "wet_sand" / display name into a real element key
-function rowResolveElement(name) {
-  var key = name.trim().toLowerCase().replace(/\s+/g, "_");
-  if (elements[key]) return key;
-  for (var k in elements) {
-    if ((elements[k].name || "").toLowerCase() === name.trim().toLowerCase()) return k;
-  }
-  return null;
-}
 
 // The pixel that expands into the row
 elements.row_spawner = {
@@ -39,6 +29,7 @@ elements.row_spawner = {
     }
     var dx = data.dx, dy = data.dy;
     var sx = pixel.x, sy = pixel.y;
+    delete pixel.rowData;
 
     // Spawner's own spot becomes the first element
     changePixel(pixel, data.elements[0]);
@@ -47,7 +38,7 @@ elements.row_spawner = {
     for (var i = 1; i < data.elements.length; i++) {
       var x = sx + dx * i;
       var y = sy + dy * i;
-      if (!isEmpty(x, y)) continue; // skips occupied or out-of-bounds spots
+      if (!isEmpty(x, y)) continue; // skip occupied / out-of-bounds cells
       createPixel(data.elements[i], x, y);
     }
   },
@@ -77,32 +68,61 @@ document.addEventListener("mousedown", function (event) {
 
   // The prompt can swallow the mouseup, so reset manually
   mouseIsDown = false;
+  rowSpawnerBusy = false;
 
-  if (text === null || text.trim() === "") { return; }
+  if (text === null || text.trim() === "") return;
   rowSpawnerLast = text;
 
   var parts = text.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-  var dirName = parts.pop().toLowerCase();
-  var dir = rowDirs[dirName];
-  if (!dir) {
-    logMessage("Row spawner: last item must be Up, Down, Left or Right");
+  if (parts.length < 2) {
+    logMessage("Row spawner: need at least one element and a direction");
     return;
   }
 
+  // Direction
+  var dirName = parts.pop().toLowerCase();
+  var dir = rowDirs[dirName];
+  if (!dir) {
+    logMessage("Row spawner: last item must be Up, Down, Left or Right (got '" + dirName + "')");
+    return;
+  }
+
+  // Resolve every element first; place nothing if any fail
   var list = [];
+  var missing = [];
+  var corrected = [];
   for (var i = 0; i < parts.length; i++) {
-    var el = rowResolveElement(parts[i]);
-    if (el) list.push(el);
-    else logMessage("Row spawner: unknown element '" + parts[i] + "' (skipped)");
+    var input = parts[i].toLowerCase().replace(/ /g, "_");
+    var el = mostSimilarElement(input);
+    if (!el) {
+      missing.push(parts[i]);
+    } else {
+      if (el !== input) corrected.push(parts[i] + " → " + el);
+      list.push(el);
+    }
   }
-  if (!list.length) { logMessage("Row spawner: no valid elements"); return; }
 
+  if (missing.length) {
+    logMessage("Row spawner: couldn't find element" + (missing.length > 1 ? "s" : "") + ": " + missing.join(", ") + ". Nothing was placed.");
+    return;
+  }
+  if (corrected.length) {
+    logMessage("Row spawner: corrected " + corrected.join(", "));
+  }
+
+  // Clear the click spot if needed, then place the spawner
+  if (!isEmpty(x, y, true) && pixelMap[x] && pixelMap[x][y]) deletePixel(x, y);
   if (!isEmpty(x, y)) {
-    if (pixelMap[x] && pixelMap[x][y]) deletePixel(x, y);
+    logMessage("Row spawner: can't place there");
+    return;
   }
-  if (!isEmpty(x, y)) { logMessage("Row spawner: can't place there"); return; }
 
-  var sp = createPixel("row_spawner", x, y);
+  createPixel("row_spawner", x, y);
+  var sp = pixelMap[x] && pixelMap[x][y]; // createPixel doesn't return the pixel
+  if (!sp) {
+    logMessage("Row spawner: failed to create spawner");
+    return;
+  }
   sp.rowData = { elements: list, dx: dir[0], dy: dir[1] };
   logMessage("Row of " + list.length + " going " + dirName);
 });
