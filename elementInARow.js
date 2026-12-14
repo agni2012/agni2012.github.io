@@ -55,13 +55,12 @@ function gcte(s) {
 
 		return out;
 	}
-
-	return parse(s).replace(/[<>HCO]/gi, c => ({
-		"<": "Gravel, Sand,",
-		">": "Dust, Dirt,",
-		"H": "sawdust,",
+	return parse(s).replace(/[<>HCE]/gi, c => ({
+		"<": "gravel,",
+		">": "dust,",
+		"H": "dirt,",
 		"C": "rock,",
-		"O": "mulch,"
+		"E": "sand,"
 	})[c.toUpperCase()]);
 }
 
@@ -165,7 +164,7 @@ document.addEventListener("mousedown", function (event) {
   // go through it, so plain names like "Rock" aren't mangled by its letter replacements.
   var expanded = [];
   parts.forEach(function (token) {
-    if (/^[<>HCO()\d\s]+$/i.test(token)) {
+	  if (/^[<>HCE()\d\s]+$/i.test(token)) {
       gcte(token).split(",").forEach(function (s) {
         s = s.trim();
         if (s) expanded.push(s);
