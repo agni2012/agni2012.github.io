@@ -1,4 +1,13 @@
 // izvinyi boh, ya ispolzaval Claude shtobI eta zdelaT.
+function gcte(s) {
+	return s.replace(/[<>HCO]/gi, c => ({
+		"<": "Gravel, Sand,",
+		">": "Dust, Dirt,",
+		"H": "sawdust,",
+		"C": "rock,",
+		"O": "mulch,"
+	})[c.toUpperCase()]);
+}
 // elementInARow.js
 // Tool: click, enter "Sand, Mud, Sand, Mud, Left" -> a spawner pixel is placed,
 // and next tick it becomes that row of elements going in the given direction.
