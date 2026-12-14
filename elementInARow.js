@@ -1,4 +1,20 @@
-// izvinyi boh, ya ispolzaval Claude shtobI eta zdelaT.
+// elementInARow.js
+// Tool: click, enter "Sand, Mud, Sand, Mud, Left" (or shorthand like "(<>)3, Up").
+// A spawner pixel is placed, and next tick it becomes the row going in the given direction.
+// It stops at the first occupied cell or edge, overwrites nothing, and reports what's left.
+// The leftover is saved to localStorage and used as the default text for the next prompt.
+
+var rowSpawnerBusy = false;
+var ROW_STORAGE_KEY = "elementInARow_last";
+var ROW_DEFAULT = "Sand, Mud, Sand, Mud, Left";
+
+var rowDirs = {
+  up: [0, -1], u: [0, -1],
+  down: [0, 1], d: [0, 1],
+  left: [-1, 0], l: [-1, 0],
+  right: [1, 0], r: [1, 0],
+};
+
 function gcte(s) {
 	function parse(str) {
 		let out = "";
@@ -39,19 +55,26 @@ function gcte(s) {
 		"O": "mulch,"
 	})[c.toUpperCase()]);
 }
-// elementInARow.js
-// Tool: click, enter "Sand, Mud, Sand, Mud, Left" -> a spawner pixel is placed,
-// and next tick it becomes that row of elements going in the given direction.
 
-var rowSpawnerBusy = false;
-var rowSpawnerLast = "Sand, Mud, Sand, Mud, Left";
+function rowLoadLast() {
+  try { return localStorage.getItem(ROW_STORAGE_KEY) || ROW_DEFAULT; }
+  catch (e) { return ROW_DEFAULT; }
+}
 
-var rowDirs = {
-  up: [0, -1], u: [0, -1],
-  down: [0, 1], d: [0, 1],
-  left: [-1, 0], l: [-1, 0],
-  right: [1, 0], r: [1, 0],
-};
+function rowSaveLast(text) {
+  try { localStorage.setItem(ROW_STORAGE_KEY, text); } catch (e) {}
+}
+
+// Saves whatever didn't get placed as the next prompt's default and reports it
+function rowReportLeftover(leftover, dirName) {
+  if (leftover.length) {
+    var text = leftover.join(", ") + ", " + dirName;
+    rowSaveLast(text);
+    logMessage("Row spawner: stopped. Left: " + leftover.join(", "));
+  } else {
+    logMessage("Row spawner: placed everything");
+  }
+}
 
 // The pixel that expands into the row
 elements.row_spawner = {
@@ -74,13 +97,17 @@ elements.row_spawner = {
     // Spawner's own spot becomes the first element
     changePixel(pixel, data.elements[0]);
 
-    // The rest go outward in the chosen direction
+    // The rest go outward, stopping at the first blocked cell
+    var placed = 1;
     for (var i = 1; i < data.elements.length; i++) {
       var x = sx + dx * i;
       var y = sy + dy * i;
-      if (!isEmpty(x, y)) continue; // skip occupied / out-of-bounds cells
+      if (!isEmpty(x, y)) break; // occupied or out of bounds: stop
       createPixel(data.elements[i], x, y);
+      placed++;
     }
+
+    rowReportLeftover(data.elements.slice(placed), data.dirName);
   },
 };
 
@@ -102,8 +129,8 @@ document.addEventListener("mousedown", function (event) {
   var x = mousePos.x, y = mousePos.y;
 
   var text = window.prompt(
-    "Enter elements separated by commas, ending with a direction (Up, Down, Left, Right).\nExample: Sand, Mud, Sand, Mud, Left",
-    rowSpawnerLast
+    "Enter elements separated by commas, ending with a direction (Up, Down, Left, Right).\nShorthand: < > H C O, (..)N repeats.\nExample: Sand, Mud, Sand, Mud, Left",
+    rowLoadLast()
   );
 
   // The prompt can swallow the mouseup, so reset manually
@@ -111,7 +138,6 @@ document.addEventListener("mousedown", function (event) {
   rowSpawnerBusy = false;
 
   if (text === null || text.trim() === "") return;
-  rowSpawnerLast = text;
 
   var parts = text.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
   if (parts.length < 2) {
@@ -119,7 +145,7 @@ document.addEventListener("mousedown", function (event) {
     return;
   }
 
-  // Direction
+  // Direction (always last, never run through gcte)
   var dirName = parts.pop().toLowerCase();
   var dir = rowDirs[dirName];
   if (!dir) {
@@ -127,17 +153,31 @@ document.addEventListener("mousedown", function (event) {
     return;
   }
 
+  // Expand shorthand with gcte. Only tokens made purely of shorthand characters
+  // go through it, so plain names like "Rock" aren't mangled by its letter replacements.
+  var expanded = [];
+  parts.forEach(function (token) {
+    if (/^[<>HCO()\d\s]+$/i.test(token)) {
+      gcte(token).split(",").forEach(function (s) {
+        s = s.trim();
+        if (s) expanded.push(s);
+      });
+    } else {
+      expanded.push(token);
+    }
+  });
+
   // Resolve every element first; place nothing if any fail
   var list = [];
   var missing = [];
   var corrected = [];
-  for (var i = 0; i < parts.length; i++) {
-    var input = parts[i].toLowerCase().replace(/ /g, "_");
+  for (var i = 0; i < expanded.length; i++) {
+    var input = expanded[i].toLowerCase().replace(/ /g, "_");
     var el = mostSimilarElement(input);
     if (!el) {
-      missing.push(parts[i]);
+      missing.push(expanded[i]);
     } else {
-      if (el !== input) corrected.push(parts[i] + " → " + el);
+      if (el !== input) corrected.push(expanded[i] + " → " + el);
       list.push(el);
     }
   }
@@ -146,14 +186,17 @@ document.addEventListener("mousedown", function (event) {
     logMessage("Row spawner: couldn't find element" + (missing.length > 1 ? "s" : "") + ": " + missing.join(", ") + ". Nothing was placed.");
     return;
   }
+  if (!list.length) {
+    logMessage("Row spawner: no elements");
+    return;
+  }
   if (corrected.length) {
     logMessage("Row spawner: corrected " + corrected.join(", "));
   }
 
-  // Clear the click spot if needed, then place the spawner
-  if (!isEmpty(x, y, true) && pixelMap[x] && pixelMap[x][y]) deletePixel(x, y);
+  // Never override: if the click spot is taken, nothing is placed and everything is "left"
   if (!isEmpty(x, y)) {
-    logMessage("Row spawner: can't place there");
+    rowReportLeftover(list, dirName);
     return;
   }
 
@@ -163,8 +206,7 @@ document.addEventListener("mousedown", function (event) {
     logMessage("Row spawner: failed to create spawner");
     return;
   }
-  sp.rowData = { elements: list, dx: dir[0], dy: dir[1] };
-  logMessage("Row of " + list.length + " going " + dirName);
+  sp.rowData = { elements: list, dx: dir[0], dy: dir[1], dirName: dirName };
 });
 
 document.addEventListener("mouseup", function (event) {
